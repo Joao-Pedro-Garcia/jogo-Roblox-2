@@ -393,9 +393,10 @@ teste("jogador: entra, morre, renasce e sai", function()
 		igual(#P:GetPlayers(), 0)
 	end
 end)
-teste("cliente: CharacterAdded dispara (antes dos filhos) a cada renascimento e Destroy do servidor só tira o Parent", function()
+for _, destroi in { true, false } do
+teste(`cliente: CharacterAdded chega antes dos filhos; Destroy do servidor {if destroi then "destrói" else "só tira o Parent"} no cliente`, function()
 	local m, e = vazio()
-	local j = m:entrar({ nome = "Ana", cliente = true })
+	local j = m:entrar({ nome = "Ana", cliente = true, destroiNaReplica = destroi })
 	m:avancar(0.1)
 	local c, log = j.cliente.vm.env, {}
 	local eu = c.game:GetService("Players").LocalPlayer
@@ -415,8 +416,9 @@ teste("cliente: CharacterAdded dispara (antes dos filhos) a cada renascimento e 
 	f:Destroy()
 	m:avancar(0.2)
 	igual(x.Parent, nil)
-	igual(sumiu, 0, "Destroying não replica por padrão")
+	igual(sumiu, if destroi then 1 else 0)
 end)
+end
 teste("cliente: tecla, ação ligada, clique e personagem anda", function()
 	local m = vazio()
 	local j = m:entrar({ nome = "Ana", cliente = true })

@@ -708,17 +708,23 @@ local APLICAR = {
 			local function esquecer(n)
 				local s = dom.inverso[n]
 				if s then
-					dom.mapa[s] = nil
+					dom.mapa[s], dom.inverso[n] = nil, nil
+				end
+				if not dom.destroiNaReplica and Dom.temConexao(n) then
+					table.insert(dom.presas, n)
 				end
 				for _, f in n.f do
 					esquecer(f)
 				end
 			end
-			esquecer(x)
+			-- Motor antigo (`destroiNaReplica = false`): no cliente só o Parent virava nil, Destroying não disparava e a
+			-- conexão cujo tratador guarda a própria instância nunca era solta. `presas` reproduz esse vazamento.
 			if dom.destroiNaReplica then
+				esquecer(x)
 				Dom.destruir(x)
-			else -- padrão do Roblox: no cliente só o Parent vira nil; Destroying não dispara nem corta conexão
+			else
 				Dom.mudarPai(x, nil)
+				esquecer(x)
 			end
 		end
 	end,
@@ -898,7 +904,8 @@ function Mundo:abrirCliente(j, opc)
 	j.cliente = dom
 	dom.jogo.j = j
 	dom.mapa, dom.inverso, dom.orfas, dom.chegadas = {}, {}, {}, {}
-	dom.destroiNaReplica = opc.destroiNaReplica or false
+	dom.presas = {}
+	dom.destroiNaReplica = opc.destroiNaReplica ~= false
 	dom.nasceu, dom.toque, dom.tela = r.agora, opc.toque, opc.tela
 	dom.fis.grupos = self.servidor.fis.grupos
 	dom.fis.simula = function(m)

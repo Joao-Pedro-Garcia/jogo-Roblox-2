@@ -181,6 +181,16 @@ function Sinal:proxy()
 	end
 	return self.px
 end
+function Dom.temConexao(no): boolean
+	for _, grupo in { no.s or {}, no.sp or {}, no.sa or {} } do
+		for _, s in grupo do
+			if #s.lista > 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
 -- Conexões vivas de um DataModel agrupadas por origem.
 function Dom:contarConexoes(): { [string]: number }
 	local r = {}

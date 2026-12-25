@@ -1,6 +1,8 @@
 --!nocheck
 -- Integração: o jogo inteiro rodando no simulador com bots que jogam só pelos remotes.
--- Uso: lune run tests/integracao [mapa|turno|turnos|caos|saidas|carrinho|cliente|economia]   (sem argumento: tudo, menos economia)
+-- Uso: lune run tests/integracao [parte]   sem argumento: tudo, menos economia. Partes: mapa, turno, turnos (vazamento e
+-- entrada tardia), caos (acontecimentos ignorados), reacao (acontecimentos com equipe), saidas, carrinho, interface (jogar por
+-- teclado/toque), teclado e celular (cliente completo com macaco nos botões), vazamento (cliente), economia [sementes].
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Bot = require("./motor/bots")
@@ -443,8 +445,13 @@ local function turnos()
 			for _, b in bots do
 				igual(b.px:GetAttribute("MoedasTurno"), 0)
 			end
-			ate(m, "Resultado", 330)
-			m:avancar(1)
+			if t == 1 then
+				ate(m, "Resultado", 330)
+				m:avancar(1)
+			else
+				m:avancar(130)
+				acabarTurno(m)
+			end
 			lojaArrumada(m)
 			ate(m, "Intervalo", 30)
 			for _, b in bots do
@@ -500,12 +507,9 @@ local function turnos()
 end
 
 ---------------------------------------------------------------- acontecimentos
-local function caos()
-	local m0 = novo()
-	local ids = if m0:S().Caos.lista then m0:S().Caos.lista() else {}
-	if #ids == 0 then
-		Prova.nota("pulado: nenhum acontecimento registrado em S.Caos.lista()")
-	end
+local function caos(reage: boolean)
+	local ids = novo():S().Caos.lista()
+	certo(#ids >= 8, `só {#ids} acontecimentos carregados`)
 	-- Loja de nível alto: todos os setores abertos, nenhum acontecimento barrado por nível.
 	local function mundo(n: number, ativo: boolean, semente: number)
 		local m = novo({ semente = semente })
@@ -530,7 +534,7 @@ local function caos()
 		end
 		return false
 	end
-	for i, id in ids do
+	for i, id in if reage then {} else ids do
 		teste(`acontecimento {id}: ninguém liga (expira) e turno acabando no meio`, function()
 			local m = mundo(2, false, 20 + i)
 			local S = m:S()
@@ -549,6 +553,8 @@ local function caos()
 			lojaArrumada(m)
 			limpo(m)
 		end)
+	end
+	for i, id in if reage then ids else {} do
 		teste(`acontecimento {id}: equipe reage`, function()
 			local m, bots = mundo(3, true, 40 + i)
 			local S = m:S()
@@ -767,7 +773,7 @@ local function carrinho()
 end
 
 ---------------------------------------------------------------- clientes de verdade
-local function cliente()
+local function telas(caso)
 	local function botoes(j)
 		local r = {}
 		local gui = Dom.filhoPorNome(j.cliente.jogador, "PlayerGui")
@@ -778,39 +784,39 @@ local function cliente()
 		end)
 		return r
 	end
-	for _, caso in { { "teclado", false, roblox.Vector2.new(1280, 720) }, { "celular", true, roblox.Vector2.new(844, 390) } } do
-		teste(`cliente completo por um turno e meio ({caso[1]}): sem erro nem aviso`, function()
-			local m = novo({ semente = 17, dt = 1 / 30, adiado = caso[2] })
-			local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = caso[2], tela = caso[3] })
-			local bot = Bot.novo(m, j, { semente = 4 })
-			local outro = Bot.novo(m, m:entrar({ nome = "Beto", id = 202 }), { semente = 5 })
-			local rng = Mundo.VM.gerador(99)
-			local TECLAS = { "E", "F", "Q", "R", "G", "Space", "LeftShift", "One", "Two", "Tab", "B" }
-			local S = m:S()
-			local cliques, fim = 0, m.relogio.agora + 420
-			while m.relogio.agora < fim do
-				m:avancar(1 + rng() * 2)
-				if rng() < 0.5 then
-					local k = Enum.KeyCode[TECLAS[1 + math.floor(rng() * #TECLAS)]]
-					j:tecla(k, 0.05 + rng() * 0.4)
-				end
-				local bs = botoes(j)
-				if #bs > 0 and rng() < 0.4 then
-					cliques += if j:clicar(bs[1 + math.floor(rng() * #bs)]) then 1 else 0
-				end
-				if rng() < 0.05 and j.raiz then -- empurrão do servidor no meio de qualquer coisa
-					m.servidor.vm:requerer(m.servidor.vm.env.game:GetService("ReplicatedStorage").Shared.Rede).remoto("Empurrao"):FireClient(j.px, V3.new(20, 20, 0), 1)
-				end
+	teste(`cliente completo por mais de um turno ({caso[1]}): sem erro nem aviso`, function()
+		local m = novo({ semente = 17, dt = 1 / 30, adiado = caso[2] })
+		local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = caso[2], tela = caso[3] })
+		local bot = Bot.novo(m, j, { semente = 4 })
+		local outro = Bot.novo(m, m:entrar({ nome = "Beto", id = 202 }), { semente = 5 })
+		local rng = Mundo.VM.gerador(99)
+		local TECLAS = { "E", "F", "Q", "R", "G", "Space", "LeftShift", "One", "Two", "Tab", "B" }
+		local S = m:S()
+		local cliques, fim = 0, m.relogio.agora + 335
+		while m.relogio.agora < fim do
+			m:avancar(1 + rng() * 2)
+			if rng() < 0.5 then
+				local k = Enum.KeyCode[TECLAS[1 + math.floor(rng() * #TECLAS)]]
+				j:tecla(k, 0.05 + rng() * 0.4)
 			end
-			certo(S.Estado.get("Turno") >= 2, "não chegou ao segundo turno")
-			for _, no in m.comFila or {} do
-				certo(not no.guardados, `ninguém no cliente ouve o remote {no.n}`)
+			local bs = botoes(j)
+			if #bs > 0 and rng() < 0.4 then
+				cliques += if j:clicar(bs[1 + math.floor(rng() * #bs)]) then 1 else 0
 			end
-			certo(bot.andou > 100 and outro.andou > 100)
-			Prova.nota(`{caso[1]}: {cliques} cliques em botões, {#botoes(j)} botões visíveis no fim`)
-			limpo(m)
-		end)
-	end
+			if rng() < 0.05 and j.raiz then -- empurrão do servidor no meio de qualquer coisa
+				m.servidor.vm:requerer(m.servidor.vm.env.game:GetService("ReplicatedStorage").Shared.Rede).remoto("Empurrao"):FireClient(j.px, V3.new(20, 20, 0), 1)
+			end
+		end
+		certo(S.Estado.get("Turno") >= 2, "não chegou ao segundo turno")
+		for _, no in m.comFila or {} do
+			certo(not no.guardados, `ninguém no cliente ouve o remote {no.n}`)
+		end
+		certo(bot.andou > 100 and outro.andou > 100)
+		Prova.nota(`{caso[1]}: {cliques} cliques em botões, {#botoes(j)} botões visíveis no fim`)
+		limpo(m)
+	end)
+end
+local function interface()
 	for _, toque in { false, true } do
 		teste(`jogar pela interface de verdade ({if toque then "toque" else "teclado e mouse"}): pegar, repor, arremessar, largar, carrinho`, function()
 			local m = novo({ semente = 23, adiado = toque })
@@ -886,6 +892,8 @@ local function cliente()
 			limpo(m)
 		end)
 	end
+end
+local function clienteVaza()
 	teste("cliente não vaza entre turnos e aguenta gente entrando, saindo e morrendo", function()
 		local m = novo({ semente = 18, dt = 1 / 30 })
 		local j = m:entrar({ nome = "Ana", id = 201, cliente = true })
@@ -954,12 +962,28 @@ local function economia()
 	end
 end
 
-local PARTES = { mapa = mapa, turno = turno, turnos = turnos, caos = caos, saidas = saidas, carrinho = carrinho, cliente = cliente, economia = economia }
+local PARTES = {
+	mapa = mapa, turno = turno, turnos = turnos, saidas = saidas, carrinho = carrinho, interface = interface, economia = economia, vazamento = clienteVaza,
+	caos = function()
+		caos(false)
+	end,
+	reacao = function()
+		caos(true)
+	end,
+	teclado = function()
+		telas({ "teclado", false, roblox.Vector2.new(1280, 720) })
+	end,
+	celular = function()
+		telas({ "celular", true, roblox.Vector2.new(844, 390) })
+	end,
+}
 if parte then
 	certo(PARTES[parte], "parte desconhecida: " .. parte)()
 else
-	for _, p in { "mapa", "turno", "turnos", "caos", "saidas", "carrinho", "cliente" } do
-		PARTES[p]()
+	for nome, f in PARTES do
+		if nome ~= "economia" then
+			f()
+		end
 	end
 end
 Prova.fim("integração " .. (parte or "completa"))

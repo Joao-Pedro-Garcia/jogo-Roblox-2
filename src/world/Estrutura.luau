@@ -26,13 +26,6 @@ local function piso(pai: Instance)
 	end
 	bloco(pai, "Capacho", V(9, 0.12, 5), CF(26, 0.03, 40.5), COR.vermelho, { mat = Mat.Fabric })
 	texto(Modelos.gui(bloco(pai, "CapachoTexto", V(8, 0.1, 4), CF(26, 0.06, 40.5), COR.vermelho, { mat = Mat.Fabric }), Enum.NormalId.Top, 30), "BEM-VINDO\n(não corra)", 0.5, 0.5, 0.9, 0.9, COR.amarelo)
-	for _, c in Layout.caixas do -- pezinhos da fila
-		for i, z in Layout.filaZ do
-			if i > 1 then
-				cil(pai, "Bolinha", 2, 0.06, CF(c.faixaX, 0.05, z), if i == 2 then COR.vermelho else COR.amarelo)
-			end
-		end
-	end
 end
 -- Parede com rodapé, faixa vermelha e topo. `cf` = centro da base; X local = comprimento.
 local function parede(pai: Instance, comp: number, alt: number, cf: CFrame, faixa: boolean?)
@@ -118,7 +111,7 @@ local function vigas(mapa: Instance, pai: Instance)
 			bloco(pai, "Corrente", V(0.12, 3, 0.12), CF(x + s * 3.4, 14, 9.5), COR.noite)
 		end
 		for _, d in { FRENTE, TRAS } do
-			local g = P.placa(pai, "Corredor", 9, 2.8, P.olhando(V(x, 11.2, 9.5 + d.Z * 0.12), d), COR.amarelo, 34)
+			local g = P.placa(pai, "Corredor", 9, 2.8, P.olhando(V(x, 12.4, 9.5 + d.Z * 0.12), d), COR.amarelo, 34)
 			Modelos.quadro(g, 0.11, 0.5, 0.2, 0.9, COR.vermelho)
 			texto(g, c[2], 0.11, 0.54, 0.18, 0.8, COR.branco)
 			texto(g, c[3], 0.6, 0.38, 0.74, 0.46, COR.noite)
@@ -208,7 +201,11 @@ local function donaOferta(pai: Instance, pos: Vector3, k: number)
 	for _, d in g:GetDescendants() do
 		if d:IsA("BasePart") then
 			local copia = d:Clone()
-			copia:ClearAllChildren()
+			for _, x in copia:GetChildren() do
+				if x:IsA("JointInstance") or x:IsA("WeldConstraint") then
+					x:Destroy()
+				end
+			end
 			copia.Size = d.Size * k
 			copia.CFrame = cf * (d.CFrame.Rotation + d.CFrame.Position * k)
 			copia.CastShadow = true

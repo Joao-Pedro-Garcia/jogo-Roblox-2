@@ -22,7 +22,9 @@ fi
 rojo build default.project.json -o "$LUGAR" >"$TMP/rojo" 2>&1 || { echo "FALHOU no rojo build"; cat "$TMP/rojo"; exit 1; }
 
 if [ $# -gt 0 ]; then SUITES=("$@"); else
-	SUITES=("motor/estatico" "motor/autoteste" "persistencia" "seguranca" "integracao mapa" "integracao turno" "integracao turnos" "integracao caos" "integracao saidas" "integracao carrinho" "integracao cliente")
+	# das mais longas para as mais curtas: os processos terminam juntos
+	SUITES=("integracao teclado" "integracao celular" "integracao turno" "integracao reacao" "integracao vazamento" "integracao caos" "integracao turnos" "seguranca"
+		"integracao saidas" "integracao carrinho" "integracao interface" "persistencia" "integracao mapa" "motor/estatico" "motor/autoteste")
 fi
 INICIO=$SECONDS; PIDS=(); I=0
 for s in "${SUITES[@]}"; do
