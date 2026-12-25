@@ -179,8 +179,9 @@ end
 -- ===== Fases =====
 local function arrumar()
 	local c = Kit.tela.compacto
-	escalaVoto.Scale = if c then 0.6 else 1
-	voto.Position = UDim2.new(0.5, 0, 1, if c then -6 elseif Kit.tela.toque then -112 else -22)
+	-- no computador a carteira mora no canto de baixo: os cartões encolhem um pouco e vão para o lado
+	escalaVoto.Scale = if c then 0.6 elseif Kit.tela.toque then 1 else 0.86
+	voto.Position = UDim2.new(0.5, if c or Kit.tela.toque then 0 else 124, 1, if c then -6 elseif Kit.tela.toque then -122 else -22)
 end
 function M.discreto(sim: boolean)
 	voto.Visible = not sim and estado:GetAttribute("Fase") == "Intervalo"

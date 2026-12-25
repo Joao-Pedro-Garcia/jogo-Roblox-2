@@ -944,6 +944,133 @@ local function interface()
 			limpo(m)
 		end)
 	end
+	-- Procura na tela um botão visível pelo nome ou por um texto dentro dele, como o olho do jogador faria.
+	local function botao(j, nome: string?, dizendo: string?)
+		local achado
+		Dom.cadaDescendente(Dom.filhoPorNome(j.cliente.jogador, "PlayerGui"), function(no)
+			if achado or not no.c.eh.GuiButton or (nome and no.n ~= nome) or not j:visivel(no) then
+				return
+			end
+			local texto = no.v.Text or ""
+			Dom.cadaDescendente(no, function(f)
+				texto ..= " " .. (f.v.Text or "")
+			end)
+			if not dizendo or string.find(texto, dizendo, 1, true) then
+				achado = no
+			end
+		end)
+		return achado
+	end
+	for _, toque in { false, true } do
+		teste(`telas de verdade ({if toque then "toque" else "mouse e teclado"}): votar, comprar, equipar, fechar a loja`, function()
+			local m = novo({ semente = 24, adiado = toque })
+			m.nuvem:gravar("MercadoMaluco_v1", "jogador_201", { dados = { moedas = 1000, ultimoDia = 99999 } })
+			local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = toque, tela = if toque then roblox.Vector2.new(844, 390) else nil })
+			local S, Modos = m:S(), Lugar.dados("Config").MODOS
+			m:avancar(4)
+			local cartao = certo(botao(j, nil, Modos.lotado.nome), "cartão do modo Dia de Pagamento não está na tela")
+			j:clicar(cartao)
+			m:avancar(0.5)
+			igual(S.Estado.get("Votos_lotado"), 1, "o voto clicado não chegou")
+			j:clicar(certo(botao(j, nil, Modos.apocalipse.nome), "cartão da Sexta Maluca sumiu"))
+			m:avancar(0.5)
+			igual(S.Estado.get("Votos_apocalipse"), 0, "modo trancado aceitou voto")
+			local p = S.Perfil.get(j.px)
+			local C = j:C()
+			if toque then
+				j:clicar(certo(botao(j, nil, "🛒") or botao(j, "Loja") or botao(j, "AbrirLoja"), "botão da loja não está na tela"))
+			else
+				j:tecla(Enum.KeyCode.M)
+			end
+			m:avancar(0.5)
+			certo(C.Interface.menuAberto(), "a loja não abriu")
+			j:clicar(certo(botao(j, "Aba_chapeu"), "aba de chapéus"))
+			m:avancar(0.4)
+			local function acao(item: string)
+				local cartao2
+				Dom.cadaDescendente(Dom.filhoPorNome(j.cliente.jogador, "PlayerGui"), function(no)
+					cartao2 = if no.n == item and no.c.eh.GuiObject then no else cartao2
+				end)
+				certo(cartao2, "cartão " .. item)
+				local r
+				Dom.cadaDescendente(cartao2, function(no)
+					r = if no.c.eh.GuiButton and no.n == "Acao" then no else r
+				end)
+				return certo(r, "botão do cartão " .. item)
+			end
+			j:clicar(acao("h_bone"))
+			m:avancar(0.6)
+			igual(p.moedas, 920, "clique em comprar")
+			igual(p.equipado.chapeu, "h_bone")
+			j:clicar(acao("h_nenhum"))
+			m:avancar(0.6)
+			igual(p.equipado.chapeu, "h_nenhum", "clique em usar")
+			j:clicar(acao("h_coroa"))
+			m:avancar(0.6)
+			igual(p.moedas, 920, "comprou a coroa sem saldo")
+			j:clicar(certo(botao(j, "Fechar"), "botão fechar"))
+			m:avancar(0.4)
+			certo(not C.Interface.menuAberto(), "a loja não fechou")
+			limpo(m)
+		end)
+		teste(`caixa pela tela ({if toque then "toque" else "teclado"}): assumir, bipar, dar o troco e sair`, function()
+			local m = novo({ semente = 25, adiado = toque })
+			local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = toque, tela = if toque then roblox.Vector2.new(844, 390) else nil })
+			local S, L, P = ate(m, "Turno", 40), Lugar.dados("Layout"), Lugar.dados("Produtos")
+			local KC = Enum.KeyCode
+			local function apertar(b: string, tecla)
+				if toque then
+					certo(j:clicar(certo(botao(j, b), `botão {b} não está visível`)), b)
+				else
+					j:tecla(tecla, 0.05)
+				end
+				m:avancar(0.25)
+			end
+			-- a fila precisa existir antes: gente demais no autoatendimento migra para o caixa aberto
+			j:irPara(L.caixas[1].operador + V3.new(0, 0, 3), L.caixas[1].balcao)
+			m:avancar(0.5)
+			if toque then
+				j:clicar(certo(botao(j, "usar"), "botão de usar"))
+			else
+				j:tecla(KC.E, 0.1)
+			end
+			m:avancar(0.6)
+			igual(j.px:GetAttribute("Caixa"), 1, "não assumiu o caixa")
+			local st = S.Perfil.get(j.px).stats
+			local fim = m.relogio.agora + 200
+			while m.relogio.agora < fim and (st.clientesAtendidos or 0) < 3 and S.Estado.emTurno() do
+				local e = j:ultimo("EstadoCaixa")
+				certo(type(e) == "table", "o caixa fechou sozinho")
+				if e.fase == "bipar" then
+					apertar("Bipar", KC.E)
+				elseif e.fase == "codigo" or e.fase == "troco" then
+					local certa = if e.fase == "codigo" then e.itens[e.indice] else e.pago - e.total
+					local i = certo(table.find(e.opcoes, certa), "resposta certa não está entre as opções")
+					local b = certo(botao(j, "Opcao" .. i), "opção não está visível")
+					certo(botao(j, "Opcao" .. i, if e.fase == "codigo" then P.porId[certa].nome else "R$ " .. certa), "texto da opção não bate com a resposta")
+					if toque then
+						j:clicar(b)
+					else
+						j:tecla(({ KC.One, KC.Two, KC.Three })[i], 0.05)
+					end
+					m:avancar(0.25)
+				else
+					m:avancar(0.5)
+				end
+			end
+			certo((st.clientesAtendidos or 0) >= 3, `atendeu só {st.clientesAtendidos or 0} em 200 s pela tela`)
+			certo(S.Estado.get("Receita") > 0)
+			if toque then
+				j:clicar(certo(botao(j, nil, "SAIR") or botao(j, "Sair") or botao(j, "Fechar"), "sem botão para sair do caixa"))
+			else
+				j:tecla(KC.Q, 0.05)
+			end
+			m:avancar(0.6)
+			igual(j.px:GetAttribute("Caixa"), nil, "não saiu do caixa")
+			igual(botao(j, "Bipar"), nil, "tela do caixa continua aberta")
+			limpo(m)
+		end)
+	end
 end
 local function clienteVaza()
 	teste("cliente não vaza entre turnos e aguenta gente entrando, saindo e morrendo", function()

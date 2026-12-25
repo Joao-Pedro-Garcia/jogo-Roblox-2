@@ -49,8 +49,9 @@ function M.quadro()
 	setaDist.Text = `{math.floor(d)} m`
 	local v = cam:WorldToViewportPoint(t.pos)
 	local tela = cam.ViewportSize
-	local mx, my = math.min(90, tela.X * 0.12), math.min(150, tela.Y * 0.24)
-	local dentro = v.Z > 0 and v.X > mx and v.X < tela.X - mx and v.Y > my and v.Y < tela.Y - my
+	-- o alto da tela é do relógio e da receita: a seta fica abaixo deles
+	local mx, topo, base = math.min(90, tela.X * 0.12), tela.Y * 0.38, tela.Y * 0.76
+	local dentro = v.Z > 0 and v.X > mx and v.X < tela.X - mx and v.Y > topo and v.Y < base
 	if dentro then
 		local pula = if Kit.reduzido then 0 else math.abs(math.sin(os.clock() * 4)) * 10
 		seta.Position = UDim2.fromOffset(v.X, v.Y - 30 - pula)
@@ -64,8 +65,8 @@ function M.quadro()
 		dir = Vector2.new(l.X, math.abs(l.Z)) -- atrás do jogador: aponta para baixo
 	end
 	dir = if dir.Magnitude > 0.01 then dir.Unit else Vector2.new(0, 1)
-	local meio = tela / 2
-	local k = math.min((meio.X - mx) / math.max(math.abs(dir.X), 0.001), (meio.Y - my) / math.max(math.abs(dir.Y), 0.001))
+	local meio = Vector2.new(tela.X / 2, (topo + base) / 2)
+	local k = math.min((meio.X - mx) / math.max(math.abs(dir.X), 0.001), (base - meio.Y) / math.max(math.abs(dir.Y), 0.001))
 	seta.Position = UDim2.fromOffset(meio.X + dir.X * k, meio.Y + dir.Y * k)
 	ponta.Rotation = math.deg(math.atan2(dir.Y, dir.X)) - 90
 end

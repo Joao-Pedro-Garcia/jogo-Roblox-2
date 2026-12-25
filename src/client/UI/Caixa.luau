@@ -135,7 +135,7 @@ function M.montar()
 	local function arrumar()
 		local t = Kit.tela
 		escala.Scale = if t.compacto then 0.66 else 1
-		painel.Position = UDim2.new(0.5, 0, 1, if t.compacto then -8 else -26)
+		painel.Position = UDim2.new(0.5, if t.compacto or t.toque then 0 else 110, 1, if t.compacto then -8 elseif t.toque then -130 else -26)
 	end
 	arrumar()
 	Kit.aoMudar:Connect(arrumar)
