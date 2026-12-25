@@ -3,6 +3,7 @@
 -- Nada aqui usa tempo real: minutos simulados custam só o trabalho feito neles.
 local Relogio = {}
 Relogio.__index = Relogio
+Relogio.EPOCA = 1790000000 -- os.time() e GetServerTimeNow() no instante zero (set/2026)
 
 -- Erros vindos do lado nativo do Lune chegam como userdata "error": viram texto limpo, como no Roblox.
 function Relogio.texto(e: any): any
@@ -92,8 +93,8 @@ function Relogio:thread(dono, f)
 	return co
 end
 function Relogio:retomar(dono, co, ...)
-	if coroutine.status(co) ~= "suspended" then
-		return -- cancelada ou já retomada por outro caminho
+	if coroutine.status(co) ~= "suspended" or dono.desligado then
+		return -- cancelada, já retomada por outro caminho, ou servidor/cliente encerrado
 	end
 	local ok, e = coroutine.resume(co, ...)
 	if not ok then -- só corrotinas criadas pelo próprio jogo com coroutine.create chegam aqui

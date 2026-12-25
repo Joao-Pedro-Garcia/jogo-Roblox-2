@@ -103,16 +103,10 @@ local function pintarReceita()
 	acesas = n
 end
 local function pintarMetas()
-	for i = 1, 3 do
-		metas[i] = estado:GetAttribute("Meta" .. i) or 0
-		if metas[3] == 0 then
-			break
-		end
-	end
 	local total = math.max(estado:GetAttribute("Meta3") or 0, 1)
 	for i, e in estrelas do
-		e.Position = UDim2.fromOffset(166 + CODIGO * math.clamp((estado:GetAttribute("Meta" .. i) or 0) / total, 0.1, 1), 8)
 		metas[i] = estado:GetAttribute("Meta" .. i) or 0
+		e.Position = UDim2.fromOffset(166 + CODIGO * math.clamp(metas[i] / total, 0.1, 1), 8)
 	end
 	acesas = 3 -- redesenha sem comemorar
 	pintarReceita()

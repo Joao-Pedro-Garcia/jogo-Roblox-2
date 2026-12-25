@@ -113,6 +113,7 @@ local function andar(c: C, pontos: { Vector3 }, vel: number)
 	end
 	local de = posEm(c, t)
 	c.rota, c.tempos, c.seg, c.velRota = { de }, { t }, 1, vel
+	atributo(c, "Olhar", nil)
 	for _, p in pontos do
 		local d = (p - de).Magnitude
 		if d > 0.2 then
@@ -641,13 +642,13 @@ function E.pagando(c, _, dt) -- quem conduz é o serviço Caixas
 end
 function E.caido(c, t)
 	if t >= c.ate then
-		mudar(c, c.antes :: string, 90)
+		mudar(c, c.antes :: string, if c.antes == "fila" then 420 else 90)
 		retomar(c)
 	end
 end
 function E.saindo(c, t)
 	if chegou(c, t) then
-		if c.estado == "fugindo" then
+		if c.estado == "fugindo" and #c.cesta > 0 then
 			S.Economia.reputacao(-Config.PENALIDADE_REPUTACAO.roubo)
 			aviso({ texto = "O ninja escapou...", sub = `Lá se vão {#c.cesta}x {Produtos.porId[c.cesta[1]].nome}. E a nossa reputação.`, cor = "ruim", dur = 4 })
 		end
@@ -1122,7 +1123,9 @@ function M.concluir(m: Instance, satisfacao: number)
 	end
 	c.pausaAte = nil
 	irEmbora(c, "saindo")
+	falar(c, "pago", true)
 end
+
 -- ===== Uso do serviço Caixas (registros internos) =====
 -- Quem está parado no lugar 1, pronto para passar as compras.
 function M.primeiro(caixa: number): C?
@@ -1148,8 +1151,9 @@ local function interagir(p: Player, alvo: Instance, acao: string)
 	local pos = posEm(c, agora())
 	if acao == "agarrar" then
 		derrubar(c, #c.cesta, 10)
-		mudar(c, "bravo", 10)
-		pausar(c, 1.6, "panico")
+		parar(c)
+		mudar(c, "caido", 6)
+		c.antes, c.ate, c.pausaAte = "saindo", agora() + 2.2, nil
 		falar(c, "preso", true)
 		efeito("pancada", pos)
 		S.Rodada.stat(p, "ladroes", 1)
@@ -1179,6 +1183,7 @@ function M.iniciar()
 	pasta = Instance.new("Folder")
 	pasta.Name = "Clientes"
 	pasta.Parent = workspace
+	M.aoTerminarTurno() -- filas e vagas vazias
 	S.Interacao.registrar("Cliente", interagir)
 end
 function M.aoTerminarTurno()

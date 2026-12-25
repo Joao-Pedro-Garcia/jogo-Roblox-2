@@ -10,7 +10,6 @@ local noDe, tipoDe, falha, objeto = Dom.noDe, Dom.tipoDe, Dom.falha, Dom.objeto
 local Enum = roblox.Enum
 local VM = {}
 VM.__index = VM
-VM.EPOCA = 1790000000 -- os.time() no instante zero (set/2026)
 
 ---------------------------------------------------------------- aleatório: xoshiro128**
 local band, bxor, lshift, rshift, lrotate = bit32.band, bit32.bxor, bit32.lshift, bit32.rshift, bit32.lrotate
@@ -270,7 +269,7 @@ function VM.nova(relogio, dom, opc)
 			dom:avisar(juntar(...))
 		end,
 		tick = function()
-			return VM.EPOCA + base + r.agora
+			return Relogio.EPOCA + base + r.agora
 		end,
 		time = agora, elapsedTime = agora,
 		os = {
@@ -278,10 +277,10 @@ function VM.nova(relogio, dom, opc)
 				return base + r.agora
 			end,
 			time = function(t)
-				return if t then os.time(t) else VM.EPOCA + math.floor(r.agora)
+				return if t then os.time(t) else Relogio.EPOCA + math.floor(r.agora)
 			end,
 			date = function(f, t)
-				return os.date(f, t or VM.EPOCA + math.floor(r.agora))
+				return os.date(f, t or Relogio.EPOCA + math.floor(r.agora))
 			end,
 			difftime = os.difftime,
 		},
@@ -318,7 +317,7 @@ function VM.nova(relogio, dom, opc)
 		},
 		DateTime = {
 			now = function()
-				return dataHora(math.floor((VM.EPOCA + r.agora) * 1000))
+				return dataHora(math.floor((Relogio.EPOCA + r.agora) * 1000))
 			end,
 			fromUnixTimestamp = function(s)
 				return dataHora(s * 1000)
@@ -356,12 +355,16 @@ function VM.nova(relogio, dom, opc)
 	dom.vm = vm
 	return vm
 end
+local montando = false -- luau.load copia o ambiente chave a chave já com a metatabela
 local ESTRITO = {
 	__index = function(_, k)
 		falha(`[SIMULADOR] variável global inexistente: {tostring(k)}`)
 	end,
-	__newindex = function(_, k)
-		falha(`[SIMULADOR] atribuição a variável global: {tostring(k)} (faltou local?)`)
+	__newindex = function(t, k, v)
+		if not montando then
+			falha(`[SIMULADOR] atribuição a variável global: {tostring(k)} (faltou local?)`)
+		end
+		rawset(t, k, v)
 	end,
 }
 -- Arquivo-fonte de um script, para que os erros apontem para src/.
@@ -390,7 +393,10 @@ function VM:carregar(no)
 	end
 	local env = table.clone(self.env)
 	env.script = no.px
-	return luau.load(codigo, { debugName = "=" .. arq, environment = setmetatable(env, ESTRITO), injectGlobals = false })
+	montando = true
+	local f = luau.load(codigo, { debugName = "=" .. arq, environment = setmetatable(env, ESTRITO), injectGlobals = false })
+	montando = false
+	return f
 end
 function VM:requerer(alvo)
 	local no = noDe(alvo)

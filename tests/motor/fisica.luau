@@ -365,7 +365,7 @@ function Fisica:montagem(no)
 		end
 		local anc = p.v.Anchored == true
 		local s = tamDe(p)
-		local w = (if anc then 1e12 else 0) + (if p.n == "HumanoidRootPart" then 1e9 else 0) + (p.v.RootPriority or 0) * 1e6 + (if p.v.Massless then 0 else s.X * s.Y * s.Z)
+		local w = (if anc then 1e12 else 0) + (if p.n == "HumanoidRootPart" then 1e9 else 0) + (p.v.RootPriority or 0) * 1e6 + s.X * s.Y * s.Z * (if p.v.Massless then 1e-4 else 1)
 		if w > peso then
 			raiz, peso = p, w
 		end
@@ -571,7 +571,7 @@ local FORCAS = { AlignPosition = 1, AlignOrientation = 1, LinearVelocity = 1, An
 local SEM_FISICA = { "RopeConstraint", "RodConstraint", "SpringConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "BallSocketConstraint", "PlaneConstraint", "UniversalConstraint", "TorsionSpringConstraint", "LineForce" }
 function Fisica:trocou(no, _velho, servico)
 	local dentro = servico == self.dom.ws
-	if no.c.eh.BasePart then
+	if no.c.eh.BasePart and no.c.nome ~= "Terrain" then
 		if dentro then
 			if not no.noMundo then
 				no.noMundo = true
@@ -765,7 +765,8 @@ function Fisica:colidir(m, dt)
 			local rel = vel - (if outro.ancorada then ZERO else velDe(outro))
 			local vn = rel:Dot(n)
 			if vn < 0 then
-				local imp = -vn * (1 + (if vn < -4 then max(quique(p), quique(o)) else 0))
+				-- só quica o que chega mais rápido do que a gravidade de um passo: senão nada para quieto
+				local imp = -vn * (1 + (if vn < -(G * dt * 1.5 + 2) then max(quique(p), quique(o)) else 0))
 				local tang = rel - n * vn
 				local tm = tang.Magnitude
 				local freio = if tm > 1e-4 then min(tm, (atrito(p) + atrito(o)) / 2 * imp) else 0

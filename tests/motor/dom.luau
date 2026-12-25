@@ -41,7 +41,7 @@ local function posicao(): string
 		local s, l = debug.info(n, "sl")
 		if not s then
 			break
-		elseif s ~= "[C]" and not string.find(s, "tests/motor/", 1, true) then
+		elseif s ~= "[C]" and not string.find(s, "/motor/", 1, true) then
 			return `{s}:{l}`
 		end
 	end
