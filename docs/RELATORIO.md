@@ -21,6 +21,7 @@ Quinze suítes, 142 testes, todos passando. Cobrem turnos com 1, 2 e 4 robôs, t
 - Cliente na fila gerava erro ao ser interrompido.
 - Cliente assustado corria para dentro da prateleira.
 - Carrinhos rebeldes eram rápidos demais para alcançar.
+- Produtos do último cliente ficavam guardados na tela ao fechar o caixa.
 - Telas sobrepostas: loja, votação, caixa, pedido e seta-guia.
 
 ## Não testado (só dá para confirmar no Studio)

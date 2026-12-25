@@ -99,6 +99,10 @@ function M.definir(e: any)
 	painel.Visible = estado ~= nil
 	if not estado then
 		assinatura = ""
+		for _, c in celas do
+			c:Destroy()
+		end
+		table.clear(celas)
 		return
 	end
 	local fase = estado.fase
