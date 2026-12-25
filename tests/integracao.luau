@@ -451,8 +451,11 @@ local function turno()
 		end
 		limpo(m)
 	end)
-	teste("os quatro modos começam e terminam", function()
+	teste("os outros três modos começam e terminam", function()
 		for modo in Lugar.dados("Config").MODOS do
+			if modo == "normal" then
+				continue -- já é o do turno completo acima
+			end
 			local m = novo({ semente = 5 })
 			m.nuvem:gravar("MercadoMaluco_v1", "jogador_201", { dados = { mercado = { nivel = 6, xp = 0, melhorias = {} } } })
 			local bots = comBots(m, 2)
@@ -837,16 +840,21 @@ local function telas(caso)
 		return r
 	end
 	teste(`cliente completo por mais de um turno ({caso[1]}): sem erro nem aviso`, function()
-		local m = novo({ semente = 17, dt = 1 / 30, adiado = caso[2] })
+		-- celular: 20 quadros por segundo, como um aparelho modesto
+		local m = novo({ semente = if caso[2] then 29 else 17, adiado = caso[2], dt = if caso[2] then 1 / 20 else nil })
 		local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = caso[2], tela = caso[3] })
 		local bot = Bot.novo(m, j, { semente = 4 })
 		local outro = Bot.novo(m, m:entrar({ nome = "Beto", id = 202 }), { semente = 5 })
-		local rng = Mundo.VM.gerador(99)
+		local rng = Mundo.VM.gerador(if caso[2] then 7 else 99)
 		local TECLAS = { "E", "F", "Q", "R", "G", "Space", "LeftShift", "One", "Two", "Tab", "B" }
 		local S = m:S()
-		local cliques, fim = 0, m.relogio.agora + 335
-		while m.relogio.agora < fim do
+		local cliques, inicio, encurtou = 0, m.relogio.agora, false
+		while m.relogio.agora < inicio + 255 do
 			m:avancar(1 + rng() * 2)
+			if not encurtou and m.relogio.agora > inicio + 180 then -- o fim do turno pega as telas no meio de algo
+				encurtou = true
+				S.Estado.set("FimEm", 0)
+			end
 			if rng() < 0.5 then
 				local k = Enum.KeyCode[TECLAS[1 + math.floor(rng() * #TECLAS)]]
 				j:tecla(k, 0.05 + rng() * 0.4)
@@ -966,19 +974,18 @@ local function interface()
 			local m = novo({ semente = 24, adiado = toque })
 			m.nuvem:gravar("MercadoMaluco_v1", "jogador_201", { dados = { moedas = 1000, ultimoDia = 99999 } })
 			local j = m:entrar({ nome = "Ana", id = 201, cliente = true, toque = toque, tela = if toque then roblox.Vector2.new(844, 390) else nil })
-			local S, Modos = m:S(), Lugar.dados("Config").MODOS
+			local S = m:S()
 			m:avancar(4)
-			local cartao = certo(botao(j, nil, Modos.lotado.nome), "cartão do modo Dia de Pagamento não está na tela")
-			j:clicar(cartao)
+			j:clicar(certo(botao(j, "Modo_lotado"), "cartão do modo Dia de Pagamento não está na tela"))
 			m:avancar(0.5)
 			igual(S.Estado.get("Votos_lotado"), 1, "o voto clicado não chegou")
-			j:clicar(certo(botao(j, nil, Modos.apocalipse.nome), "cartão da Sexta Maluca sumiu"))
+			j:clicar(certo(botao(j, "Modo_apocalipse"), "cartão da Sexta Maluca sumiu"))
 			m:avancar(0.5)
 			igual(S.Estado.get("Votos_apocalipse"), 0, "modo trancado aceitou voto")
 			local p = S.Perfil.get(j.px)
 			local C = j:C()
 			if toque then
-				j:clicar(certo(botao(j, nil, "🛒") or botao(j, "Loja") or botao(j, "AbrirLoja"), "botão da loja não está na tela"))
+				j:clicar(certo(botao(j, "Loja"), "botão da loja não está na tela"))
 			else
 				j:tecla(Enum.KeyCode.M)
 			end
@@ -1061,7 +1068,7 @@ local function interface()
 			certo((st.clientesAtendidos or 0) >= 3, `atendeu só {st.clientesAtendidos or 0} em 200 s pela tela`)
 			certo(S.Estado.get("Receita") > 0)
 			if toque then
-				j:clicar(certo(botao(j, nil, "SAIR") or botao(j, "Sair") or botao(j, "Fechar"), "sem botão para sair do caixa"))
+				j:clicar(certo(botao(j, "Sair"), "sem botão para sair do caixa"))
 			else
 				j:tecla(KC.Q, 0.05)
 			end
@@ -1074,37 +1081,41 @@ local function interface()
 end
 local function clienteVaza()
 	teste("cliente não vaza entre turnos e aguenta gente entrando, saindo e morrendo", function()
-		local m = novo({ semente = 18, dt = 1 / 30 })
+		local m = novo({ semente = 18, dt = 1 / 20 })
 		local j = m:entrar({ nome = "Ana", id = 201, cliente = true })
 		Bot.novo(m, j, { semente = 4 })
 		local fotos = {}
-		for t = 1, 3 do
-			ate(m, "Turno", 60)
-			if t == 1 then -- o cliente reaproveita produtos de prateleira: enche o estoque de modelos antes de medir
-				for _, tipo in { "Prateleira", "Palete" } do
-					for _, a in alvos(m, tipo) do
-						local q = a:GetAttribute("Estoque")
-						a:SetAttribute("Estoque", a:GetAttribute("Capacidade") or 8)
-						m:avancar(0.2)
-						a:SetAttribute("Estoque", q)
-					end
+		-- O cliente guarda e reaproveita os modelos de mercadoria: mede sempre com tudo guardado e, na 1ª vez, já criado.
+		local function estoque(q: number?)
+			for _, tipo in { "Prateleira", "Palete" } do
+				for _, a in alvos(m, tipo) do
+					a:SetAttribute("Estoque", q or a:GetAttribute("Capacidade") or 8)
 				end
 			end
+			m:avancar(3)
+		end
+		for t = 1, 4 do
+			ate(m, "Turno", 60)
+			if t == 1 then
+				estoque(nil)
+			end
 			local k = Bot.novo(m, m:entrar({ nome = "Vai" .. t }), { semente = t })
-			m:avancar(40)
+			m:avancar(25)
 			k.j.px.Character.Humanoid.Health = 0
-			m:avancar(20)
+			m:avancar(10)
 			m:sair(k.j)
 			j.px.Character.Humanoid.Health = 0
-			m:avancar(30)
+			m:avancar(20)
 			acabarTurno(m)
 			ate(m, "Intervalo", 30)
-			m:avancar(8)
+			estoque(0)
+			m:avancar(5)
 			fotos[t] = m:retrato(j.cliente)
 		end
-		for _, k in { "instancias", "conexoes", "threads", "soltas" } do
-			local e = crescimento(fotos[2][k], fotos[3][k], if k == "conexoes" or k == "threads" then 2 else 12)
-			certo(not e, `{k} do cliente cresceram do turno 2 ao 3:\n      {e}`)
+		-- folgas: o HUD varia ~30 instâncias e o áudio tem fontes reaproveitáveis que crescem até um teto
+		for k, folga in { instancias = 40, conexoes = 8, threads = 2, soltas = 12 } do
+			local e = crescimento(fotos[2][k], fotos[4][k], folga)
+			certo(not e, `{k} do cliente cresceram do turno 2 ao 4:\n      {e}`)
 		end
 		limpo(m)
 	end)

@@ -27,6 +27,7 @@ CORES = {
     # encarte de ofertas
     "amarelo": "#FFD21F", "vermelho": "#E4262C", "creme": "#FFF6DC", "noite": "#22264B", "verde": "#2FA35A",
     "branco": "#FFFFFF", "vinho": "#8E1230", "laranja": "#FF8A1E", "rosa": "#FF9FB4", "azul": "#2F7FE0",
+    "verde2": "#1C5C30",
     # produtos
     "arroz": "#F5F0E1", "feijao": "#7A4429", "carioca": "#DDB184", "croco": "#3CAA50",
     "croco2": "#FFE15A", "biscoito": "#D98A3D", "gota": "#5A3018", "nuvem": "#96CDF5", "papel": "#F4F8FF",

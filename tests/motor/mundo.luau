@@ -1201,7 +1201,7 @@ function Mundo:retrato(dom)
 	local function contar(no, cam)
 		for _, f in no.f do
 			total += 1
-			local c = if cam == "" then f.n else cam
+			local c = if no.c.nome == "PlayerGui" then f.n elseif no.c.eh.LayerCollector then `{no.n}.{f.n}` else cam -- telas: uma linha por bloco
 			inst[c] = (inst[c] or 0) + 1
 			contar(f, c)
 		end

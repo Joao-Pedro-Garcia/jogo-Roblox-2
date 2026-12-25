@@ -17,7 +17,7 @@ local M = {}
 local MOVEL, CORPOS = "CarrinhoMovel", "Jogadores" -- grupos de colisão: carrinho em movimento atravessa gente
 local FOLGA = 0.12 -- rodinhas pairam sobre o piso ao empurrar: não engancham em emenda
 local BRACO = 1.5 -- do centro do jogador até a alça
-local V_LATAS, V_BATIDA, V_TROMBADA, V_SOLTO, V_LIMITE = 10, 14, 22, 15, 80
+local V_LATAS, V_BATIDA, V_TROMBADA, V_SOLTO, V_LIMITE = 10, 14, 22, 11.5, 80
 local IMUNE = 4 -- segundos entre dois atropelamentos da mesma pessoa
 local CREDITO = 4 -- segundos em que um carrinho largado ainda conta para quem o largou
 
