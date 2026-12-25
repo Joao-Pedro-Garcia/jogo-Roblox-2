@@ -739,7 +739,8 @@ local APLICAR = {
 		if o.k == "Character" and x.c.nome == "Player" then
 			trocarPersonagem(x, v)
 		elseif o.k == "CFrame" and x.c.eh.BasePart then
-			if not ehMinha(dom, x) then
+			-- CFrame escrito por script do servidor teleporta até o dono; só o eco da própria posição é ignorado
+			if o.eco ~= dom.jogo.j then
 				dom.fis:gravar(x, v)
 			end
 		elseif x.c.props[o.k] and x.c.props[o.k].escreve then
@@ -793,7 +794,7 @@ function Mundo:ligarReplica()
 			self.mexidas = self.mexidas or {}
 			self.mexidas[a] = true
 		elseif replicavel(no, no.d) and not (op == "prop" and NAO_REPLICA[a]) then
-			table.insert(self.lote, { op = op, no = no, k = a, v = b })
+			table.insert(self.lote, { op = op, no = no, k = a, v = b, eco = self.eco })
 		end
 	end
 end
@@ -864,6 +865,7 @@ function Mundo:fimDoQuadro()
 			end
 			dom.minhas = nil
 			self:transmitir(function()
+				self.eco = j
 				for _, e in envio do
 					local s = e[1]
 					if s and s.d == self.servidor.ws and s.dono == j.px then
@@ -871,6 +873,7 @@ function Mundo:fimDoQuadro()
 						s.vel = e[3]
 					end
 				end
+				self.eco = nil
 			end)
 		end
 	end
