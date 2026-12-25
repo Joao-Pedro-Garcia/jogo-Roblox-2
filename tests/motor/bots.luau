@@ -431,7 +431,59 @@ function Bot:operarCaixa()
 		end
 	end
 end
+-- Melancia: fica do lado oposto à saída mais próxima e corre para cima dela, nó por nó do grafo do Layout.
+function Bot:empurrarMelancia(ev)
+	local L = self.Layout
+	local viz = {}
+	for _, a in L.arestas do
+		viz[a[1]], viz[a[2]] = viz[a[1]] or {}, viz[a[2]] or {}
+		table.insert(viz[a[1]], a[2])
+		table.insert(viz[a[2]], a[1])
+	end
+	local dist, fila = { ent = 0, sai = 0, dep = 0 }, { "ent", "sai", "dep" }
+	local FORA = { ent = L.nos.foraEnt, sai = L.nos.foraSai, dep = L.nos.depC }
+	while #fila > 0 do
+		local n = table.remove(fila, 1)
+		for _, v in viz[n] do
+			local d = dist[n] + (L.nos[n] - L.nos[v]).Magnitude
+			if not dist[v] or d < dist[v] - 0.1 then
+				dist[v] = d
+				table.insert(fila, v)
+			end
+		end
+	end
+	local fim = self.m.relogio.agora + 3
+	while self.m.relogio.agora < fim and self:emTurno() and ev.fase == "ativo" and ev.corpo.Parent and self.j.raiz do
+		local pos, eu = ev.corpo.Position * V3.new(1, 0, 1), self.j:pos() * V3.new(1, 0, 1)
+		local melhor, nota = nil, math.huge
+		for n, d in dist do
+			local reta = (L.nos[n] - pos).Magnitude
+			if reta > 5 and self.m.grade:reta(pos.X, pos.Z, L.nos[n].X, L.nos[n].Z) and d + reta < nota then
+				melhor, nota = L.nos[n], d + reta
+			end
+		end
+		for n, p in FORA do
+			if (L.nos[n] - pos).Magnitude <= 6 then
+				melhor = p
+			end
+		end
+		if not melhor then
+			return self:esperar(0.3)
+		end
+		local dir = ((melhor - pos) * V3.new(1, 0, 1)).Unit
+		local atras = pos - dir * 6
+		local alvo = if (eu - pos):Dot(dir) < -2.5 then pos else atras
+		local d = alvo - eu
+		self.j:irPara(eu + d.Unit * math.min(d.Magnitude, self.Config.VELOCIDADE * self.m.relogio.dt), pos)
+		self.empurrou = (self.empurrou or 0) + 1
+		self:esperar(0)
+	end
+end
 function Bot:trabalhar()
+	local ev = self.m:S().Caos.ativo("melancia")
+	if ev and ev.fase == "ativo" and ev.pousou and self.papel ~= "caixa" and not self:mao() then
+		return self:empurrarMelancia(ev)
+	end
 	if self.px:GetAttribute("Caixa") then
 		return self:operarCaixa()
 	elseif self.px:GetAttribute("Empurrando") then
@@ -454,8 +506,9 @@ function Bot:trabalhar()
 		end
 	end
 	local antes = self.px:GetAttribute("Carga")
-	if self:ate(alvo, 6) then
-		self:esperar(self.reacao * (0.6 + self.rng() * 0.8))
+	local corre = acao.id == "domar" or acao.id == "agarrar" or alvo:GetAttribute("Tipo") == "Galinha"
+	if self:ate(alvo, if corre then 8 else 6) then -- atrás de alvo que foge, o dedo já vai na tecla
+		self:esperar(self.reacao * (if corre then 0.25 else 0.6 + self.rng() * 0.8))
 		self:esperar(acao.segurar or 0)
 		if Dom.noDe(alvo).morto then
 			return

@@ -684,7 +684,7 @@ function ARTE.apressado(c, t)
 	end
 end
 function ARTE.indeciso(c)
-	if c.estado == "fila" and c.naFila and c.lugar :: number >= 2 and not c.manias.esqueceu and chance(0.4) then
+	if c.estado == "fila" and c.naFila and (c.lugar or 1) >= 2 and not c.manias.esqueceu and chance(0.4) then
 		c.manias.esqueceu = 1
 		sairDaFila(c)
 		table.insert(c.lista, um(liberados()))

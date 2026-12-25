@@ -869,8 +869,9 @@ function Mundo:fimDoQuadro()
 				for _, e in envio do
 					local s = e[1]
 					if s and s.d == self.servidor.ws and s.dono == j.px then
+						local d = (e[2].Position - Fisica.cfDe(s).Position) / (self.relogio.dt * 3)
 						self.servidor.fis:mover(s, e[2])
-						s.vel = e[3]
+						s.vel = if e[3] and e[3].Magnitude > 0.1 then e[3] elseif d.Magnitude < 80 then d else nil
 					end
 				end
 				self.eco = nil
@@ -1143,6 +1144,14 @@ function Mundo:rodarQuadro(dt)
 	for _, j in self.jogadores do
 		if j.cliente then
 			table.insert(doms, j.cliente)
+		end
+	end
+	for _, j in self.jogadores do -- personagem movido por bot: o servidor enxerga a velocidade de quem anda
+		if j.raiz and not j.cliente then
+			local p = Fisica.cfDe(j.raiz).Position
+			local v = j.antes and (p - j.antes) / dt or V3.zero
+			j.raiz.vel = if v.Magnitude > 80 then nil else v -- acima disso foi teleporte
+			j.antes = p
 		end
 	end
 	for _, dom in doms do

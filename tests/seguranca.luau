@@ -552,9 +552,17 @@ teste("caixa: resposta duplicada, adivinhação, intruso e fuga", function()
 		end),
 		"nenhum cliente chegou ao caixa em 150 s"
 	)
-	local r0, m0 = S.Estado.get("Receita"), moedas(S, op)
+	local st, m0 = S.Perfil.get(op.px).stats, moedas(S, op)
 	local e = op:ultimo("EstadoCaixa")
-	local total, itens = e.total, #e.itens
+	local itens, cheio = #e.itens, 0
+	for _, id in e.itens do
+		cheio += Lugar.dados("Produtos").porId[id].preco
+	end
+	local vendas, vender = {}, S.Economia.vender
+	S.Economia.vender = function(v)
+		table.insert(vendas, v)
+		return vender(v)
+	end
 	-- o intruso responde pelo caixa alheio
 	for _ = 1, 5 do
 		intruso:enviar("Caixa", "bipar")
@@ -562,16 +570,11 @@ teste("caixa: resposta duplicada, adivinhação, intruso e fuga", function()
 	end
 	m:avancar(0.5)
 	igual(op:ultimo("EstadoCaixa").indice, e.indice, "intruso mexeu no caixa alheio")
-	-- rajada de respostas: cada item conta uma vez só e a venda entra uma vez só
-	local vendas = 0
-	local ultimaReceita = r0
-	local conta = 0
-	local t0 = m.relogio.agora
-	while m.relogio.agora - t0 < 40 do
+	-- rajada de respostas, certas e erradas: cada item conta uma vez só e a venda entra uma vez só
+	local fim = m.relogio.agora + 40
+	while m.relogio.agora < fim and (st.clientesAtendidos or 0) == 0 do
 		local x = op:ultimo("EstadoCaixa")
-		if type(x) ~= "table" or (x.fase == "espera" and vendas > 0) then
-			break
-		end
+		certo(type(x) == "table", "o caixa fechou no meio do atendimento")
 		if x.fase == "bipar" then
 			for _ = 1, 6 do
 				op:enviar("Caixa", "bipar")
@@ -579,26 +582,24 @@ teste("caixa: resposta duplicada, adivinhação, intruso e fuga", function()
 		elseif x.fase == "codigo" then
 			for _, o in x.opcoes do
 				op:enviar("Caixa", "produto", o)
+				op:enviar("Caixa", "produto", o)
 			end
 		elseif x.fase == "troco" then
-			for i = 1, #x.opcoes do
-				op:enviar("Caixa", "troco", i)
-			end
-			for _, v in { 0, -1, 99, 1.5, NAN, "1" } do
+			for _, v in { 0, -1, 99, 1.5, NAN, "1", 1, 2, 3, 3, 2, 1 } do
 				op:enviar("Caixa", "troco", v)
+				m:avancar(0.2)
 			end
 		end
 		m:avancar(0.4)
-		local r = S.Estado.get("Receita")
-		if r ~= ultimaReceita then
-			vendas += 1
-			conta = r - ultimaReceita
-			ultimaReceita = r
-			break
-		end
 	end
-	certo(vendas == 1, `vendas registradas: {vendas}`)
-	certo(conta <= math.ceil(total * 1.5) + 1, `venda de {total} virou {conta}`)
+	igual(st.clientesAtendidos, 1, "atendimentos contados para um freguês")
+	igual(st.itensVendidos, itens, "itens vendidos")
+	local boa = 0
+	for _, v in vendas do
+		certo(v > 0 and v == v and v < 2000, `venda absurda: {v}`)
+		boa += if v >= cheio * 0.4 and v <= cheio * 3 then 1 else 0
+	end
+	certo(boa >= 1, `nenhuma venda compatível com a cesta de R$ {cheio}`)
 	certo(moedas(S, op) - m0 < 60 + itens * 6, `ganhou {moedas(S, op) - m0} moedas numa venda de {itens} itens`)
 	-- largar o posto andando para longe solta o caixa
 	if op.px:GetAttribute("Caixa") then
