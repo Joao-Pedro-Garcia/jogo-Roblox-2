@@ -953,6 +953,16 @@ local function clienteVaza()
 		local fotos = {}
 		for t = 1, 3 do
 			ate(m, "Turno", 60)
+			if t == 1 then -- o cliente reaproveita produtos de prateleira: enche o estoque de modelos antes de medir
+				for _, tipo in { "Prateleira", "Palete" } do
+					for _, a in alvos(m, tipo) do
+						local q = a:GetAttribute("Estoque")
+						a:SetAttribute("Estoque", a:GetAttribute("Capacidade") or 8)
+						m:avancar(0.2)
+						a:SetAttribute("Estoque", q)
+					end
+				end
+			end
 			local k = Bot.novo(m, m:entrar({ nome = "Vai" .. t }), { semente = t })
 			m:avancar(40)
 			k.j.px.Character.Humanoid.Health = 0
