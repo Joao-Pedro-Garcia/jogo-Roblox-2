@@ -13,7 +13,8 @@
 -- APROXIMADO:
 --  * Física: gravidade, colisão de caixa por ponto mais próximo, atrito, forças comuns, Touched. Personagem é
 --    cinemático (o bot o move); não há empilhamento estável, torque de contato, Rope/Hinge/Spring.
---  * Humanoid: estados, vida, MoveTo em linha reta. Animações e sons só contam tempo (1 s cada).
+--  * Humanoid: estados, vida, MoveTo em linha reta. Animações e sons só contam tempo (1 s cada). Motor6D.C0 animado
+--    não reposiciona peça decorativa.
 --  * GUI: AbsoluteSize/Position por UDim2 e AnchorPoint; UIListLayout, UIScale e AutomaticSize não reposicionam.
 -- NÃO FAZ: renderização, terreno, Pathfinding, HTTP, compras, RemoteFunction. Método real sem simulação
 --  dá erro "[SIMULADOR] ... existe no Roblox mas não é simulado" e aparece no fim da suíte.
@@ -954,6 +955,9 @@ function Mundo:abrirCliente(j, opc)
 	local eu2 = dom.mapa[j.no]
 	dom.jogador = eu2
 	dom.replicar = function(op, no, a, b)
+		if not no.rep then
+			return -- só existe neste cliente
+		end
 		local raiz = if op == "fis" then no elseif op == "prop" and a == "CFrame" and no.c.eh.BasePart and no.d == dom.ws then dom.fis:montagem(no).raiz else nil
 		if raiz and ehMinha(dom, raiz) then
 			dom.minhas = dom.minhas or {}

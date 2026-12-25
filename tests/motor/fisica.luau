@@ -1412,9 +1412,14 @@ local function refJunta(nome, classe)
 end
 local function religar(nome, tipo)
 	return function(no, v)
-		if Dom.definir(no, nome, exigir(v, tipo, nome)) then
-			no.dom.fis:atualizarJunta(no)
+		if not Dom.definir(no, nome, exigir(v, tipo, nome)) then
+			return
 		end
+		-- boneco animado por C0 a cada quadro: peça só decorativa (sem colisão, consulta nem toque) não é reposicionada
+		if tipo == "CFrame" and no.ligadas and not interessa(no.ligadas[1]) and not interessa(no.ligadas[2]) then
+			return
+		end
+		no.dom.fis:atualizarJunta(no)
 	end
 end
 Classes.escrever.JointInstance = {

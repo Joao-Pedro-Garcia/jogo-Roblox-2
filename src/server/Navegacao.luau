@@ -96,6 +96,16 @@ function M.livre(a: Vector3, b: Vector3): boolean
 	return true
 end
 
+-- O ponto está dentro (ou colado) de algum móvel ou parede?
+function M.ocupado(p: Vector3): boolean
+	for _, r in rets do
+		if dentro(r, 0.4, p) then
+			return true
+		end
+	end
+	return false
+end
+
 -- ===== Grafo =====
 local pos: { Vector3 } = {}
 local idx: { [string]: number } = {}

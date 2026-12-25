@@ -1094,7 +1094,7 @@ function M.assustar(pos: Vector3, raio: number)
 			local dir = if d.Magnitude > 0.1 then d.Unit else Vector3.xAxis
 			for _, giro in { 0, 0.9, -0.9, 1.8, -1.8 } do
 				local alvo = p + CFrame.Angles(0, giro, 0):VectorToWorldSpace(dir) * 9
-				if Nav.livre(p, alvo) then
+				if not Nav.ocupado(alvo) and Nav.livre(p, alvo) then
 					andar(c, { alvo }, 16)
 					break
 				end

@@ -13,8 +13,9 @@ local CHAVE, TRAVA_VENCE, AUTOSAVE = "jogador_", 180, 60
 local SESSAO = game.JobId ~= "" and game.JobId or "studio-" .. tostring(os.time())
 local store: GlobalDataStore? = nil
 local dados: { [Player]: any } = {}
-local meta: { [Player]: { salva: boolean, sujo: boolean, enviar: boolean } } = {}
+local meta: { [Player]: { salva: boolean, sujo: boolean, enviar: boolean, saiu: boolean? } } = {}
 local encerrando = false
+local saindo: { [number]: boolean } = {} -- UserId com save final em andamento: quem volta rápido espera por ele
 
 local function novo()
 	return {
@@ -56,6 +57,9 @@ local function carregar(p: Player): (any, boolean)
 	if not store then
 		return novo(), false
 	end
+	while saindo[p.UserId] do
+		task.wait(0.1)
+	end
 	for tentativa = 1, 6 do
 		local ocupado = false
 		local ok, r = pcall(function()
@@ -88,10 +92,16 @@ local function salvar(p: Player, liberar: boolean?): boolean
 	end
 	m.sujo = false
 	for tentativa = 1, 4 do
+		if m.saiu and not liberar then
+			return false -- o save final já cuida (ou cuidou) deste jogador
+		end
 		local perdida = false
 		local ok, e = pcall(function()
 			(store :: any):UpdateAsync(chave(p), function(v)
 				v = v or {}
+				if m.saiu and not liberar then
+					return nil -- autosave atrasado não pode travar de novo o save de quem saiu
+				end
 				if v.trava and v.trava.sessao ~= SESSAO then
 					perdida = true -- outro servidor assumiu: não sobrescrever
 					return nil
@@ -259,8 +269,14 @@ function M.iniciar()
 		task.spawn(entrou, p)
 	end
 	Players.PlayerRemoving:Connect(function(p)
+		local m, id = meta[p], p.UserId
+		if m then
+			m.saiu = true
+		end
 		if not encerrando then
-			salvar(p, true)
+			saindo[id] = true
+			pcall(salvar, p, true)
+			saindo[id] = nil
 		end
 		dados[p], meta[p] = nil, nil
 	end)
