@@ -242,8 +242,12 @@ function Bot:ate(alvo, alcance: number?, limite: number?): boolean
 			end)
 		end
 		local rota = self.m.grade:caminho(campo, p.X, p.Z)
-		if not rota then
-			self.inalcancaveis[alvo:GetFullName()] = true
+		if not rota and alcance < 11 then -- atrás de móvel ou parede: serve o alcance máximo do cliente (8,5)
+			alcance = 11
+			continue
+		elseif not rota then
+			local q = self:posDe(alvo)
+			self.inalcancaveis[string.format("%s em (%d, %d, %d) a partir de (%d, %d)", alvo:GetFullName(), q.X, q.Y, q.Z, p.X, p.Z)] = true
 			return false
 		end
 		local ate = r.agora + (if movel then 0.8 else 1e9)

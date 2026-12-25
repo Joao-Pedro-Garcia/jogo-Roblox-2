@@ -353,6 +353,24 @@ local function mapa()
 end
 
 ---------------------------------------------------------------- turno completo
+-- Freguês parado dentro de um móvel: devolve descrição do primeiro caso, ou nil.
+local function freguesNoMovel(m, L): string?
+	local S = m:S()
+	for _, c in S.Clientes.lista() do
+		local p = S.Clientes.posicaoDe(c)
+		for id, d in L.prateleiras do
+			if math.abs(p.X - d.pos.X) < d.tam.X / 2 - 0.4 and math.abs(p.Z - d.pos.Z) < d.tam.Z / 2 - 0.4 then
+				return `{c:GetAttribute("Visual")} "{c:GetAttribute("Estado")}" (gesto {c:GetAttribute("Gesto")}) dentro da prateleira de {id}`
+			end
+		end
+		for _, k in L.caixas do
+			if math.abs(p.X - k.balcao.X) < L.balcaoTam.X / 2 - 0.4 and math.abs(p.Z - k.balcao.Z) < L.balcaoTam.Z / 2 - 0.4 then
+				return `{c:GetAttribute("Visual")} "{c:GetAttribute("Estado")}" dentro do balcão do caixa {k.id}`
+			end
+		end
+	end
+	return nil
+end
 local function turno()
 	for _, n in { 1, 4 } do
 		teste(`turno completo com {n} jogador(es)`, function()
@@ -361,9 +379,13 @@ local function turno()
 			local S = ate(m, "Turno", 40)
 			igual(S.Estado.get("Turno"), 1)
 			certo(S.Estado.get("Meta1") > 0 and S.Estado.get("Meta1") < S.Estado.get("Meta2") and S.Estado.get("Meta2") < S.Estado.get("Meta3"), "metas")
-			local maxClientes, eventos = 0, {}
+			local maxClientes, eventos, L, noMovel = 0, {}, Lugar.dados("Layout"), {}
 			m:avancar(330, function()
 				maxClientes = math.max(maxClientes, S.Clientes.contar())
+				local x = m.relogio.quadro % 10 == 0 and freguesNoMovel(m, L)
+				if x then
+					noMovel[x] = (noMovel[x] or 0) + 1
+				end
 				for _, ev in S.Caos.ativos() do
 					eventos[ev.id] = true
 				end
@@ -373,6 +395,11 @@ local function turno()
 			m:avancar(1)
 			lojaArrumada(m)
 			certo(maxClientes >= 4, `só {maxClientes} fregueses ao mesmo tempo`)
+			local invasores = {}
+			for x, n in noMovel do
+				table.insert(invasores, `{x} por {n / 3} s`)
+			end
+			igual(table.concat(invasores, "; "), "", "freguês atravessou móvel")
 			local vistos = {}
 			for id in eventos do
 				table.insert(vistos, id)
@@ -399,6 +426,31 @@ local function turno()
 			limpo(m)
 		end)
 	end
+	teste("fregueses assustados correm sem entrar em móvel", function()
+		local m = novo({ semente = 6 })
+		m:entrar({ nome = "Ana" })
+		local S, L = ate(m, "Turno", 40), Lugar.dados("Layout")
+		m:avancar(25)
+		local rng, sustos = Mundo.VM.gerador(5), 0
+		for _ = 1, 60 do
+			local todos = S.Clientes.lista()
+			local c = todos[1 + math.floor(rng() * #todos)]
+			local p = c and S.Clientes.posicaoDe(c)
+			if p and p.Z < 40 then
+				local a = rng() * math.pi * 2
+				m:noServidor(function(S2)
+					S2.Clientes.assustar(p + V3.new(math.cos(a), 0, math.sin(a)) * 3, 8)
+				end)
+				sustos += 1
+			end
+			for _ = 1, 4 do
+				m:avancar(0.3)
+				local x = freguesNoMovel(m, L)
+				certo(not x, `depois de {sustos} sustos: {x}`)
+			end
+		end
+		limpo(m)
+	end)
 	teste("os quatro modos começam e terminam", function()
 		for modo in Lugar.dados("Config").MODOS do
 			local m = novo({ semente = 5 })
