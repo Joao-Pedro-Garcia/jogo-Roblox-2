@@ -1,0 +1,23 @@
+{
+  "name": "MercadoMaluco",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Assets": { "$className": "Folder", "Meshes": { "$className": "Folder" } }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 28, "CharacterWalkSpeed": 18, "CharacterUseJumpPower": true, "CharacterJumpPower": 42 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Workspace": {
+      "$properties": { "FallenPartsDestroyHeight": -60, "StreamingEnabled": false },
+      "Mercado": { "$path": "assets/Mercado.rbxm" }
+    },
+    "Lighting": {
+      "$properties": { "ClockTime": 10.5, "Brightness": 2.4, "Ambient": [0.45, 0.42, 0.4], "OutdoorAmbient": [0.55, 0.53, 0.5], "GlobalShadows": true, "Technology": "ShadowMap" }
+    },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
+  }
+}
